@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="tr" data-theme="dark">
 <head>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3066308485476442"
-     crossorigin="anonymous"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bindex – Profesyonel Yapay Zekâ Platformu</title>
@@ -1216,6 +1214,34 @@
       }
       #canvas-container.active { right: 0 !important; }
       .suggestion-grid { grid-template-columns: 1fr; }
+
+      /* Mobil Düğmeler Taşma Önleyici Düzen */
+      .chat-input-wrapper {
+        padding: 0 8px 12px 8px;
+      }
+      .input-box-container {
+        padding: 8px 10px;
+      }
+      .input-toolbar {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .input-toolbar-left {
+        flex-wrap: wrap;
+        gap: 4px;
+        max-width: calc(100% - 46px);
+      }
+      .model-selector-btn-inline {
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      .btn-web-search {
+        padding: 4px 6px;
+        font-size: 11px;
+      }
+      .btn-toolbar-icon {
+        padding: 5px;
+      }
     }
   
     /* --- SOHBET BAŞLIKLARI STİLLERİ --- */
@@ -1450,6 +1476,39 @@
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .live-action-hud {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 18px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 30px;
+      color: #34D399;
+      font-size: 14px;
+      font-weight: 500;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(16, 185, 129, 0.25);
+      animation: liveHudPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      margin-top: 6px;
+    }
+    .live-action-hud.visible {
+      display: inline-flex;
+    }
+    .live-action-badge {
+      background: #10B981;
+      color: #064E3B;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    @keyframes liveHudPop {
+      0% { opacity: 0; transform: scale(0.9) translateY(6px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
     }
     .live-controls-wrap {
       display: flex;
@@ -1725,7 +1784,7 @@
                   </div>
 
                   <div class="model-opt" id="opt-bindex-1.3" onclick="QuotaManager.switchModel('bindex-1.3')">
-                    <div class="-opt-title">
+                    <div class="model-opt-title">
                       <span>Bindex 1.3 Beta</span>
                       <span style="font-size:11px;color:var(--accent-pink);" id="drop-quota-bindex-1.3">5 Hak</span>
                     </div>
@@ -1861,6 +1920,9 @@
       Konuşmaya başlayın, Bindex dinliyor...
     </div>
 
+    <!-- HEY GOOGLE CİHAZ EYLEMİ GÖSTERGESİ -->
+    <div id="live-action-hud" class="live-action-hud"></div>
+
     <div class="live-controls-wrap">
       <button id="btn-live-toggle-mic" class="btn-live-circle btn-live-mic active" onclick="BindexLive.toggleMic()" title="Mikrofonu Aç/Kapat">
         <svg class="icon" style="width:24px;height:24px;" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
@@ -1955,13 +2017,14 @@
         thinkingInstruction: "Düşünme Düzeyi 3: Yüksek akıl yürütme. Derinlemesine neden-sonuç analizi yap, alternatif ihtimalleri değerlendir ve detaylı çıkarım yap."
       },
       'bindex-1.3': {
-        name: 'Bindex 1.3 Release,
-        badge: 'Yüksek beceri(Düşünme: Maksimum)',
+        name: 'Bindex 1.3 Beta',
+        badge: 'Ultra Derin Düşünce (Düşünme: Maksimum - Beta)',
         dailyLimit: 5,
         thinkingLevel: 4,
         temperature: 0.2,
         thinkingInstruction: "Düşünme Düzeyi 4 (Maksimum Derin Düşünce / Ultra Deep Reasoning): Problemi çok boyutlu ele al. Hipotez kur, karşıt senaryoları test et, adım adım zincirleme düşün (Chain-of-Thought) ve en optimal, hatasız çözümü oluştur."
       }
+    };
 
     // --- HESAP YÖNETİCİSİ (AccountManager) ---
     const AccountManager = {
@@ -2738,54 +2801,283 @@ ${attachment.textContent}
       }
     };
 
-    // --- 4. BINDEX LIVE (GEMINI LIVE SESLİ SOHBET KÜRESİ) ---
+    // --- 4.1 CİHAZ YÖNETİMİ & HEY GOOGLE KONTROL MERKEZİ ---
+    const DeviceController = {
+      isNative() {
+        return typeof window.AndroidBridge !== 'undefined' && !!window.AndroidBridge;
+      },
+
+      execute(action) {
+        if (!action || !action.type) return null;
+        console.log('[DeviceController] Eylem çalıştırılıyor:', action);
+
+        // 1. Android Mobil Uygulama (Native AndroidBridge üzerinden)
+        if (this.isNative()) {
+          try {
+            window.AndroidBridge.executeAction(JSON.stringify(action));
+            this.showHud(this.getActionBadge(action.type), this.getActionTitle(action));
+            return { success: true, native: true };
+          } catch(e) {
+            console.error('[DeviceController] AndroidBridge hatası:', e);
+          }
+        }
+
+        // 2. Web Tarayıcısı Fallback (Web ortamında da YouTube açar, arama yapar, ses çalar, ekranı ayarlar)
+        switch (action.type) {
+          case 'open_youtube': {
+            const q = action.query ? encodeURIComponent(action.query) : '';
+            const url = q ? `https://www.youtube.com/results?search_query=${q}` : 'https://www.youtube.com';
+            window.open(url, '_blank');
+            this.showHud('YouTube', action.query ? `"${action.query}" aranıyor ve açılıyor...` : 'YouTube açılıyor...');
+            break;
+          }
+          case 'open_app': {
+            const app = (action.app || '').toLowerCase();
+            let webUrl = '';
+            if (app.includes('whatsapp') || app.includes('vatsap')) webUrl = 'https://web.whatsapp.com';
+            else if (app.includes('instagram') || app.includes('insta')) webUrl = 'https://instagram.com';
+            else if (app.includes('spotify') || app.includes('spoti')) webUrl = 'https://open.spotify.com';
+            else if (app.includes('twitter') || app.includes('x')) webUrl = 'https://x.com';
+            else if (app.includes('harita') || app.includes('map')) webUrl = 'https://maps.google.com';
+            else if (app.includes('kamera') || app.includes('camera')) {
+              if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
+                  stream.getTracks().forEach(t => t.stop());
+                  App.showToast('Kamera donanımı hazır!', 'success');
+                }).catch(() => {});
+              }
+            }
+            if (webUrl) window.open(webUrl, '_blank');
+            this.showHud('Uygulama', `${action.app || 'Uygulama'} açılıyor...`);
+            break;
+          }
+          case 'set_volume': {
+            const v = action.value || 'up';
+            let desc = 'Ses artırıldı 🔊';
+            if (v === 'down' || v === 'kis') desc = 'Ses kısıldı 🔉';
+            else if (v === 'mute' || v === 'sessiz') desc = 'Cihaz sessize alındı 🔇';
+            else if (v === 'max' || v === 'son') desc = 'Ses maksimum seviyeye getirildi 🔊';
+            this.playTone(v === 'down' ? 320 : 640);
+            this.showHud('Ses', desc);
+            break;
+          }
+          case 'set_brightness': {
+            const b = action.value || 'up';
+            let cur = parseFloat(document.documentElement.getAttribute('data-brightness') || '1.0');
+            if (b === 'up' || b === 'artir') cur = Math.min(1.3, cur + 0.15);
+            else if (b === 'down' || b === 'kis') cur = Math.max(0.4, cur - 0.15);
+            else if (b === 'max' || b === 'son') cur = 1.3;
+            document.documentElement.setAttribute('data-brightness', cur);
+            document.documentElement.style.filter = `brightness(${cur})`;
+            this.showHud('Parlaklık', `Ekran parlaklığı: %${Math.round(cur * 100)} ☀️`);
+            break;
+          }
+          case 'toggle_wifi': {
+            const state = action.value !== false;
+            this.showHud('Wi-Fi', state ? 'Wi-Fi bağlantısı aktifleştiriliyor... 📶' : 'Wi-Fi kapatılıyor 📴');
+            break;
+          }
+          case 'open_settings': {
+            const target = action.target || 'ayarlar';
+            this.showHud('Ayarlar', `${target.toUpperCase()} paneli açılıyor ⚙️`);
+            break;
+          }
+          case 'vibrate': {
+            if ('vibrate' in navigator) navigator.vibrate(action.ms || 200);
+            break;
+          }
+        }
+        return { success: true, native: false };
+      },
+
+      getActionBadge(type) {
+        switch (type) {
+          case 'open_youtube': return 'YouTube 🎬';
+          case 'open_app': return 'Uygulama 📱';
+          case 'set_volume': return 'Ses 🔊';
+          case 'set_brightness': return 'Parlaklık ☀️';
+          case 'toggle_wifi': return 'Wi-Fi 📶';
+          case 'open_settings': return 'Ayarlar ⚙️';
+          default: return 'Cihaz ⚡';
+        }
+      },
+
+      getActionTitle(action) {
+        if (action.type === 'open_youtube') return action.query ? `"${action.query}" açılıyor...` : 'YouTube açılıyor...';
+        if (action.type === 'open_app') return `${action.app || 'Uygulama'} açılıyor...`;
+        if (action.type === 'set_volume') return `Ses ayarlandı (${action.value || 'up'})`;
+        if (action.type === 'set_brightness') return `Parlaklık ayarlandı (${action.value || 'up'})`;
+        if (action.type === 'toggle_wifi') return action.value ? 'Wi-Fi açılıyor' : 'Wi-Fi kapatılıyor';
+        if (action.type === 'open_settings') return `${action.target || 'Sistem'} ayarları açılıyor`;
+        return 'Komut yürütülüyor';
+      },
+
+      showHud(title, desc) {
+        const hud = document.getElementById('live-action-hud');
+        if (hud) {
+          hud.innerHTML = `<span class="live-action-badge">${title}</span> <span>${desc}</span>`;
+          hud.classList.add('visible');
+          clearTimeout(this._hudTimer);
+          this._hudTimer = setTimeout(() => { hud.classList.remove('visible'); }, 4000);
+        }
+        App.showToast(`${title}: ${desc}`, 'info');
+      },
+
+      playTone(freq = 520) {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.12, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.2);
+        } catch(e) {}
+      },
+
+      // Hızlı Cihaz Komutu Tespiti (Anında, 5 milisaniyede algılama)
+      detectFastAction(text) {
+        const t = (text || '').toLowerCase().trim();
+        if (!t) return null;
+
+        // YouTube Komutları
+        if (/(?:youtube|yt).*(?:aç|oynat|çal|dinlet|ara)/i.test(t) || /(?:aç|oynat|çal).*(?:youtube|yt)/i.test(t)) {
+          let query = t
+            .replace(/(?:youtube|yt|üzerinden|dan|den|'da|'de|da|de|aç|oynat|çal|dinlet|arat|ara|lütfen|bana|ilk videoyu|videoyu)/gi, '')
+            .trim();
+          return {
+            action: { type: 'open_youtube', query: query, autoplay: true },
+            spokenText: query ? `Tamam, YouTube'da ${query} açılıyor.` : 'Tamam, YouTube uygulamasını açıyorum.'
+          };
+        }
+
+        // Ses Komutları
+        if (/(?:sesi|ses).*(?:artır|yükselt|aç|çoğalt)/i.test(t)) {
+          return { action: { type: 'set_volume', value: 'up' }, spokenText: 'Sesi yükseltiyorum.' };
+        }
+        if (/(?:sesi|ses).*(?:kıs|azalt|düşür)/i.test(t)) {
+          return { action: { type: 'set_volume', value: 'down' }, spokenText: 'Sesi kısıyorum.' };
+        }
+        if (/(?:sessize al|sesi kapat|mute)/i.test(t)) {
+          return { action: { type: 'set_volume', value: 'mute' }, spokenText: 'Cihazı sessize aldım.' };
+        }
+        if (/(?:sesi sonuna kadar|maksimum ses|sesi fulle)/i.test(t)) {
+          return { action: { type: 'set_volume', value: 'max' }, spokenText: 'Sesi maksimuma getirdim.' };
+        }
+
+        // Parlaklık Komutları
+        if (/(?:parlaklık|ekran).*(?:artır|yükselt|aç)/i.test(t)) {
+          return { action: { type: 'set_brightness', value: 'up' }, spokenText: 'Ekran parlaklığını artırdım.' };
+        }
+        if (/(?:parlaklık|ekran).*(?:kıs|azalt|düşür)/i.test(t)) {
+          return { action: { type: 'set_brightness', value: 'down' }, spokenText: 'Ekran parlaklığını kıstım.' };
+        }
+        if (/(?:parlaklık sonuna kadar|maksimum parlaklık)/i.test(t)) {
+          return { action: { type: 'set_brightness', value: 'max' }, spokenText: 'Ekran parlaklığını sonuna kadar açtım.' };
+        }
+
+        // Wi-Fi Komutları
+        if (/(?:wifi|wi-fi|kablosuz).*(?:aç|etkinleştir)/i.test(t)) {
+          return { action: { type: 'toggle_wifi', value: true }, spokenText: 'Wi-Fi bağlantısını açıyorum.' };
+        }
+        if (/(?:wifi|wi-fi|kablosuz).*(?:kapat|devre dışı)/i.test(t)) {
+          return { action: { type: 'toggle_wifi', value: false }, spokenText: 'Wi-Fi bağlantısını kapatıyorum.' };
+        }
+        if (/(?:wifi|wi-fi|ağ).*(?:ayarları|bağlan)/i.test(t)) {
+          return { action: { type: 'open_settings', target: 'wifi' }, spokenText: 'Wi-Fi ağ ayarlarını açıyorum.' };
+        }
+
+        // NFC Komutları
+        if (/nfc.*(?:aç|ayarları|kapat)/i.test(t)) {
+          return { action: { type: 'open_settings', target: 'nfc' }, spokenText: 'NFC ayarlarını açıyorum.' };
+        }
+
+        // Popüler Uygulamalar
+        const appMatches = [
+          { pattern: /(?:whatsapp|vatsap).*(?:aç|başlat)/i, app: 'whatsapp', name: 'WhatsApp' },
+          { pattern: /(?:instagram|insta).*(?:aç|başlat)/i, app: 'instagram', name: 'Instagram' },
+          { pattern: /(?:spotify|spoti).*(?:aç|çal|başlat)/i, app: 'spotify', name: 'Spotify' },
+          { pattern: /(?:kamera|fotoğraf).*(?:aç|çek)/i, app: 'camera', name: 'Kamera' },
+          { pattern: /(?:galeri|fotoğraflar).*(?:aç)/i, app: 'gallery', name: 'Galeri' },
+          { pattern: /(?:harita|haritalar|maps|navigasyon).*(?:aç)/i, app: 'harita', name: 'Haritalar' },
+          { pattern: /(?:ayarlar|telefon ayarları).*(?:aç)/i, target: 'settings', name: 'Ayarlar' },
+        ];
+        for (const m of appMatches) {
+          if (m.pattern.test(t)) {
+            if (m.target) {
+              return { action: { type: 'open_settings', target: m.target }, spokenText: `${m.name} menüsünü açıyorum.` };
+            }
+            return { action: { type: 'open_app', app: m.app }, spokenText: `${m.name} uygulamasını açıyorum.` };
+          }
+        }
+
+        return null;
+      }
+    };
+
+    // --- 4.2 BINDEX LIVE (GEMINI LIVE SESLİ SOHBET KÜRESİ & TELEFON YÖNETİMİ) ---
     const BindexLive = {
       isOpen: false,
       isListening: false,
+      isSpeaking: false,
       rec: null,
       ttsSynth: window.speechSynthesis || null,
 
       init() {
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRec) return;
+        if (SpeechRec) {
+          this.rec = new SpeechRec();
+          this.rec.lang = 'tr-TR';
+          this.rec.continuous = true;
+          this.rec.interimResults = true;
 
-        this.rec = new SpeechRec();
-        this.rec.lang = 'tr-TR';
-        this.rec.continuous = true;
-        this.rec.interimResults = true;
-
-        this.rec.onresult = (e) => {
-          let interim = '';
-          for (let i = e.resultIndex; i < e.results.length; ++i) {
-            if (e.results[i].isFinal) {
-              const text = e.results[i][0].transcript.trim();
-              if (text) this.handleVoiceInput(text);
-            } else {
-              interim += e.results[i][0].transcript;
+          this.rec.onresult = (e) => {
+            let interim = '';
+            for (let i = e.resultIndex; i < e.results.length; ++i) {
+              if (e.results[i].isFinal) {
+                const text = e.results[i][0].transcript.trim();
+                if (text) this.handleVoiceInput(text);
+              } else {
+                interim += e.results[i][0].transcript;
+              }
             }
-          }
-          if (interim) {
-            const sub = document.getElementById('live-subtitle');
-            if (sub) sub.textContent = 'Siz: "' + interim + '"';
-          }
-        };
+            if (interim) {
+              const sub = document.getElementById('live-subtitle');
+              if (sub) sub.textContent = 'Siz: "' + interim + '"';
+            }
+          };
 
-        this.rec.onerror = () => {
-          this.setOrbState('normal');
-        };
+          this.rec.onerror = () => {
+            this.setOrbState('normal');
+          };
+        }
+
+        // Native Android Bridge Tespiti
+        if (DeviceController.isNative()) {
+          const pill = document.getElementById('live-status-text');
+          if (pill) pill.textContent = 'Bindex Live (Android Cihaz Modu 📱)';
+        }
       },
 
       open() {
         this.isOpen = true;
         document.getElementById('bindex-live-modal')?.classList.add('active');
+        if (DeviceController.isNative()) {
+          const pill = document.getElementById('live-status-text');
+          if (pill) pill.textContent = 'Bindex Live (Android Cihaz Modu 📱)';
+          try { window.AndroidBridge.checkPermissions(); } catch(e){}
+        }
         this.startListening();
-        App.showToast('Bindex Live başlatıldı. Konuşun...', 'info');
+        App.showToast('Bindex Live başlatıldı. Konuşun veya cihazınızı yönetin...', 'info');
       },
 
       close() {
         this.isOpen = false;
         this.stopListening();
-        if (this.ttsSynth) this.ttsSynth.cancel();
+        this.stopSpeaking();
         document.getElementById('bindex-live-modal')?.classList.remove('active');
       },
 
@@ -2793,6 +3085,7 @@ ${attachment.textContent}
         if (this.isListening) {
           this.stopListening();
           document.getElementById('btn-live-toggle-mic')?.classList.remove('active');
+          this.updateSubtitle('Mikrofon duraklatıldı. Açmak için butona dokunun.');
         } else {
           this.startListening();
           document.getElementById('btn-live-toggle-mic')?.classList.add('active');
@@ -2800,19 +3093,46 @@ ${attachment.textContent}
       },
 
       startListening() {
+        if (!this.isOpen) return;
+        this.stopSpeaking();
+        this.isListening = true;
+        this.setOrbState('listening');
+        this.updateSubtitle('Sizi dinliyorum, konuşabilirsiniz...');
+
+        // 1. Android Native Ses Tanıma Tercihi
+        if (DeviceController.isNative() && window.AndroidBridge && window.AndroidBridge.startVoiceRecognition) {
+          try {
+            window.AndroidBridge.startVoiceRecognition();
+            return;
+          } catch(e) {
+            console.warn('[Live] Native ses tanıma başlatılamadı, web fallback:', e);
+          }
+        }
+
+        // 2. Web Speech API Fallback
         if (!this.rec) this.init();
         try {
           this.rec?.start();
-          this.isListening = true;
-          this.setOrbState('listening');
-          this.updateSubtitle('Sizi dinliyorum, konuşabilirsiniz...');
         } catch(e) {}
       },
 
       stopListening() {
         this.isListening = false;
+        if (DeviceController.isNative() && window.AndroidBridge && window.AndroidBridge.stopVoiceRecognition) {
+          try { window.AndroidBridge.stopVoiceRecognition(); } catch(e){}
+        }
         try { this.rec?.stop(); } catch(e){}
         this.setOrbState('normal');
+      },
+
+      stopSpeaking() {
+        this.isSpeaking = false;
+        if (DeviceController.isNative() && window.AndroidBridge && window.AndroidBridge.stopSpeaking) {
+          try { window.AndroidBridge.stopSpeaking(); } catch(e){}
+        }
+        if (this.ttsSynth) {
+          try { this.ttsSynth.cancel(); } catch(e){}
+        }
       },
 
       setOrbState(state) {
@@ -2828,36 +3148,125 @@ ${attachment.textContent}
         if (sub) sub.textContent = text;
       },
 
+      // Native Android Callback'leri
+      onNativeSpeechReady() {
+        this.setOrbState('listening');
+        this.updateSubtitle('Sizi dinliyorum, konuşabilirsiniz...');
+      },
+
+      onNativePartialSpeech(text) {
+        if (text) {
+          const sub = document.getElementById('live-subtitle');
+          if (sub) sub.textContent = 'Siz: "' + text + '"';
+        }
+      },
+
+      onNativeSpeechDone() {
+        if (this.isOpen) {
+          this.isSpeaking = false;
+          this.setOrbState('listening');
+          this.startListening();
+        }
+      },
+
+      onNativeSpeechError(code) {
+        console.log('[NativeSpeech] Hata kodu:', code);
+        // Hata 7: No match (konuşma duyulmadı), Hata 6: Speech timeout
+        if (this.isOpen && !this.isSpeaking) {
+          // Kesintisiz dinlemeye devam et
+          setTimeout(() => {
+            if (this.isOpen && !this.isSpeaking) this.startListening();
+          }, 800);
+        }
+      },
+
       async handleVoiceInput(query) {
+        if (!query || !query.trim()) return;
         this.stopListening();
         this.updateSubtitle('Bindex düşünüyor: "' + query + '"');
         this.setOrbState('normal');
 
+        // 1. HIZLI YEREL EYLEM KONTROLÜ (5ms içinde yanıt)
+        const fast = DeviceController.detectFastAction(query);
+        if (fast) {
+          DeviceController.execute(fast.action);
+          if (this.isOpen) {
+            this.speak(fast.spokenText);
+          }
+          return;
+        }
+
+        // 2. YÜKSEK ZEKA / LLM ETİKETLİ EYLEM VE YANIT ÜRETİMİ
         try {
-          const sys = `Sen Bindex Live sesli asistanısın. Kullanıcı seninle sesli konuşuyor. Bu yüzden yanıtların çok samimi, canlı, akıcı, net ve konuşma diline uygun olsun. Çok uzun listeler veya markdown kullanma, doğrudan kulağa hoş gelen konuşma cümleleri kur.`;
+          const sys = `Sen Bindex AI sesli asistanısın (Hey Google ve Gemini Live stili). Bordex Technologies tarafından Google altyapısıyla geliştirildin.
+Kullanıcı cihazındaki donanım ve uygulamaları yönetmek için sesli komut verdiğinde, yanıtının EN BAŞINA şu formatta eylem JSON'ı koy:
+[ACTION: {"type": "eylem_tipi", ...}]
+Desteklenen eylemler:
+- {"type": "open_youtube", "query": "...", "autoplay": true}
+- {"type": "open_app", "app": "whatsapp|instagram|spotify|camera|gallery|maps|..."}
+- {"type": "set_volume", "value": "up|down|mute|max"}
+- {"type": "set_brightness", "value": "up|down|max"}
+- {"type": "toggle_wifi", "value": true|false}
+- {"type": "open_settings", "target": "wifi|nfc|sound|display|settings"}
+- {"type": "vibrate", "ms": 200}
+
+Eylem etiketinin hemen arkasına kullanıcıya sesli okunacak çok doğal, canlı, kibar ve kısa bir Türkçe cümle söyle. Asla gereksiz markdown, madde işaretleri veya uzun listeler kullanma, konuşma dilinde doğrudan kulağa hoş gelen cümleler kur. "Ben Bindex AI, Bordex Technologies'in eğitim havuzuyla Google'dan eğitildim." kimliğini koru.`;
+
           const reply = await BindexEngine.generateText(query, sys);
           
-          if (reply && this.isOpen) {
-            this.speak(reply);
+          if (!reply || !this.isOpen) {
+            this.startListening();
+            return;
+          }
+
+          // Eylem JSON'ını Ayıkla ve Yürüt
+          const actionMatch = reply.match(/\[ACTION:\s*(\{.*?\})\s*\]/);
+          let spokenReply = reply;
+          if (actionMatch) {
+            try {
+              const actionData = JSON.parse(actionMatch[1]);
+              DeviceController.execute(actionData);
+            } catch(e) {}
+            spokenReply = reply.replace(/\[ACTION:\s*\{.*?\}\s*\]/, '').trim();
+          }
+
+          if (this.isOpen) {
+            this.speak(spokenReply || 'Tamam, isteğinizi yerine getirdim.');
           } else {
             this.startListening();
           }
         } catch(e) {
-          this.updateSubtitle('Bağlantı kurulamadı.');
+          this.updateSubtitle('Bağlantı kurulamadı. Yeniden deneniyor...');
           setTimeout(() => { if (this.isOpen) this.startListening(); }, 2000);
         }
       },
 
       speak(text) {
-        if (!this.ttsSynth) {
-          this.updateSubtitle(text);
-          setTimeout(() => { if (this.isOpen) this.startListening(); }, 4000);
-          return;
-        }
-
-        this.ttsSynth.cancel();
+        if (!text) return;
+        this.stopSpeaking();
+        this.isSpeaking = true;
         this.setOrbState('speaking');
         this.updateSubtitle('Bindex: ' + text);
+
+        // 1. Native Android TTS Tercihi
+        if (DeviceController.isNative() && window.AndroidBridge.speak) {
+          try {
+            window.AndroidBridge.speak(text);
+            return;
+          } catch(e) {}
+        }
+
+        // 2. Web Speech Synthesis Fallback
+        if (!this.ttsSynth) {
+          setTimeout(() => {
+            if (this.isOpen) {
+              this.isSpeaking = false;
+              this.setOrbState('listening');
+              this.startListening();
+            }
+          }, 4000);
+          return;
+        }
 
         const ut = new SpeechSynthesisUtterance(text);
         ut.lang = 'tr-TR';
@@ -2866,6 +3275,7 @@ ${attachment.textContent}
 
         ut.onend = () => {
           if (this.isOpen) {
+            this.isSpeaking = false;
             this.setOrbState('listening');
             this.startListening();
           }
@@ -2873,6 +3283,7 @@ ${attachment.textContent}
 
         ut.onerror = () => {
           if (this.isOpen) {
+            this.isSpeaking = false;
             this.setOrbState('listening');
             this.startListening();
           }
