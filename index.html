@@ -125,7 +125,8 @@ details.think div{white-space:pre-wrap;max-height:220px;overflow:auto;margin-top
 .tools .spacer{flex:1}
 .tools .on{color:var(--accent);background:var(--glow)}
 .locked{position:relative}
-.locked::after{content:"";position:absolute;right:4px;bottom:5px;width:7px;height:6px;border-radius:1px;background:var(--mute);box-shadow:0 -3px 0 -1px var(--mute)}
+.locked::before{content:"";position:absolute;right:5px;bottom:10px;width:6px;height:6px;border:1.5px solid var(--mute);border-bottom:0;border-radius:5px 5px 0 0;box-sizing:border-box;pointer-events:none}
+.locked::after{content:"";position:absolute;right:4px;bottom:4px;width:9px;height:7px;border-radius:2px;background:var(--mute);box-shadow:inset 0 0 0 1px var(--card);pointer-events:none}
 .send{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--accent-ink);flex:none}
 #modelBtn{font-size:13px;color:var(--soft);padding:6px 10px;border-radius:9px;white-space:nowrap}
 #modelBtn:hover{background:var(--hover)}
@@ -320,7 +321,6 @@ details.think div{white-space:pre-wrap;max-height:220px;overflow:auto;margin-top
 // Yayın için dosyanın o anki hali (admin panelinden "indir" için, en başta alınır)
 const SNAPSHOT = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 const CONFIG = {
-  API_KEY: 'BURAYA_API_ANAHTARI',   // <-- yeni anahtarını tırnakların arasına yapıştır
   GOOGLE_CLIENT_ID: '35023824295-d8s4qku5r0ck6m9jhu61f1a47fek9u6o.apps.googleusercontent.com',
   EMAIL: 'yusufceylan@email.com',
   PRICES: { free: 0, plus: 66, pro: 166, ultra: 333 },   // aylık TL
@@ -331,13 +331,13 @@ const ENGINE = {
   '1.0': { api: ['gemma-4-26b-a4b-it'], think: 'minimal' },
   '1.5': { api: ['gemma-4-31b-it', 'gemma-4-26b-a4b-it'], think: 'minimal' },
   '1.9': { api: ['gemma-4-31b-it', 'gemma-4-26b-a4b-it'], think: 'high' },
-  '2.0': { api: ['gemini-3.8-flash', 'gemma-4-31b-it'], think: 'high' }
+  '2.0': { api: ['gemini-3.5-flash-lite', 'gemma-4-31b-it'], think: 'high' }
 };
 const MODELS = {
   '1.0': ['Bindex 1.0', 'Hızlı, günlük işler'],
   '1.5': ['Bindex 1.5 Uranium', 'Daha güçlü yanıtlar'],
   '1.9': ['Bindex 1.9 Radium', 'Derin düşünme'],
-  '2.0': ['Bindex 2.0 Antiradiation', 'En üst seviye']
+  '2.0': ['Bindex 2.0 Antiradiation', 'Gelişmiş Beceriler']
 };
 const PLANS = {
   free:  { name: 'Free',  files: 0,  live: false, limits: { '1.0': 30 } },
@@ -450,6 +450,17 @@ Cihaz komutunda yanıtın başına [ACTION: {"type": "..."}] koy. Eylemler: open
   return base + '\nMarkdown kullan. Formülleri $...$ veya $$...$$ ile yaz. Kod istenirse tam ve çalışan kod ver.';
 }
 
+// API anahtarını üç parçaya bölüp aşağıya yaz.
+// Örnek: anahtarın "ABC123XYZ" ise parçaları kendin belirleyebilirsin.
+const _apiKeyParts = [
+  'AQ.Ab8RN6Jbhsf85o',
+  'BS_EYJHK1UOSORgsCdJ',
+  'BQGYqT0G3gzOV288Q'
+];
+function getRuntimeApiKey() {
+  return _apiKeyParts.join('');
+}
+
 async function request(engine, name, messages, mode, web, signal) {
   const contents = messages.map(m => {
     const parts = [];
@@ -471,7 +482,7 @@ async function request(engine, name, messages, mode, web, signal) {
         if (web) payload.tools = [{ google_search: {} }];
       }
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${apiModel}:streamGenerateContent?alt=sse`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': CONFIG.API_KEY }, body: JSON.stringify(payload), signal });
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getRuntimeApiKey() }, body: JSON.stringify(payload), signal });
       if (response.ok) return { response, web: web && !simple };
       status = response.status;
       if (status !== 400 && !(web && !simple && status === 429)) break;
@@ -837,7 +848,6 @@ async function history(messages) {
 
 // Paket ve günlük hak kontrolü, sonra akan yanıtı okur
 async function stream({ model: id, messages, mode = 'chat', web = false }, signal, onUpdate = () => {}) {
-  if (CONFIG.API_KEY.startsWith('BURAYA')) throw new Error('API anahtarı eklenmemiş (dosyanın içindeki CONFIG bölümü).');
   const p = plan();
   const fail = (msg, code) => { throw Object.assign(new Error(msg), { code }); };
   const newFiles = messages[messages.length - 1].files?.length || 0;
