@@ -323,8 +323,7 @@ const SNAPSHOT = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 const CONFIG = {
   GOOGLE_CLIENT_ID: '35023824295-d8s4qku5r0ck6m9jhu61f1a47fek9u6o.apps.googleusercontent.com',
   EMAIL: 'yusufceylan@email.com',
-  PRICES: { free: 0, plus: 66, pro: 166, ultra: 333 },   // aylık TL
-  CODE_DAYS: 30                                          // kodla açılan paket kaç gün sürer (0 = süresiz)
+  PRICES: { free: 0, plus: 20, pro: 50, ultra: 100 }       // aylık TL
 };
 // Altyapı ayarları (ekranda gösterilmez)
 const ENGINE = {
@@ -453,9 +452,9 @@ Cihaz komutunda yanıtın başına [ACTION: {"type": "..."}] koy. Eylemler: open
 // API anahtarını üç parçaya bölüp aşağıya yaz.
 // Örnek: anahtarın "ABC123XYZ" ise parçaları kendin belirleyebilirsin.
 const _apiKeyParts = [
-  'AQ.Ab8RN6Jbhsf85o',
-  'BS_EYJHK1UOSORgsCdJ',
-  'BQGYqT0G3gzOV288Q'
+  'BURAYA_1_PARCA',
+  'BURAYA_2_PARCA',
+  'BURAYA_3_PARCA'
 ];
 function getRuntimeApiKey() {
   return _apiKeyParts.join('');
@@ -508,20 +507,22 @@ function renderAccount() {
     const limit = p.limits[id];
     const need = Object.values(PLANS).find(x => x.limits[id])?.name;
     return `<button data-model="${id}" class="${id === model ? 'on' : ''}"><span><b>${name}</b><small>${desc}</small></span>
-      <small>${limit ? Math.max(0, limit - (p.used[id] || 0)) + '/' + limit : need}</small></button>`;
+      <small>${limit ? Math.round(Math.max(0, limit - (p.used[id] || 0)) / limit * 100) + '% kaldı' : need}</small></button>`;
   }).join('');
 
   const rows = Object.entries(p.limits).map(([id, limit]) => {
     const left = Math.max(0, limit - (p.used[id] || 0));
-    return `<div class="row"><span>${MODELS[id][0].replace('Antiradiation', '')}</span><span>${left}/${limit}</span></div><div class="bar"><i style="width:${left / limit * 100}%"></i></div>`;
+    const percent = Math.round(left / limit * 100);
+    return `<div class="row"><span>${MODELS[id][0].replace('Antiradiation', '')}</span><span>%${percent} kaldı</span></div><div class="bar"><i style="width:${percent}%"></i></div>`;
   }).join('');
-  const fileRow = p.files > 0 ? `<div class="row"><span>Dosya</span><span>${Math.max(0, p.files - (p.used.files || 0))}/${p.files}</span></div>` : '';
+  const fileLeft = Math.max(0, p.files - (p.used.files || 0));
+  const fileRow = p.files > 0 ? `<div class="row"><span>Dosya</span><span>%${Math.round(fileLeft / p.files * 100)} kaldı</span></div><div class="bar"><i style="width:${Math.round(fileLeft / p.files * 100)}%"></i></div>` : '';
   $('#usage').innerHTML = `<b>Bugün kalan hak</b>${rows}${fileRow}`;
 
   const u = session?.user;
   $('#me').innerHTML = u
     ? `${u.picture ? `<img class="av" src="${esc(u.picture)}" referrerpolicy="no-referrer" alt="">` : `<span class="av">${esc(u.name[0])}</span>`}
-       <div class="who"><div>${esc(u.name)}</div><small>${p.name}${p.until ? ' · ' + esc(p.until) + ' tarihine kadar' : ''}</small></div>
+       <div class="who"><div>${esc(u.name)}</div><small>${p.name}${p.until ? ' · ' + Math.max(0, Math.ceil((new Date(p.until + 'T23:59:59').getTime() - Date.now()) / 864e5)) + ' gün kaldı' : ''}</small></div>
        <button class="pill" data-act="logout">Çıkış</button>`
     : `<button class="cta" data-act="login">Google ile giriş yap</button>`;
   renderHello();
@@ -561,15 +562,23 @@ const FEATURES = {
   pro: ['Bindex 1.0 + 1.5 Uranium + 1.9 Radium', 'Sınırsız Görsel / PDF / Dosya yükleme', 'Bindex Live sesli sohbet AÇIK'],
   ultra: ['Tüm modeller + 2.0 Antiradiation', 'Sınırsız Görsel / PDF / Dosya yükleme', 'Bindex Live sesli sohbet AÇIK', 'En yüksek günlük limitler']
 };
+let billingPeriod = 'monthly';
+function priceFor(id, period = billingPeriod) {
+  const monthly = CONFIG.PRICES[id] || 0;
+  return period === 'yearly' && monthly > 0 ? Math.max(0, monthly * 12 - 50) : monthly;
+}
 function openPlans() {
   const current = plan().plan;
   const cards = Object.entries(PLANS).map(([id, p]) => `<div class="plan ${id}">
     <div class="head"><h3>${p.name}</h3>${id === current ? '<span class="badge">AKTİF</span>' : id === 'free' ? '' : `<span class="badge ${id}">${p.name.toUpperCase()}</span>`}</div>
-    <div class="price">₺${CONFIG.PRICES[id]} <small>/ ay</small></div><div class="desc">${DESC[id]}</div>
+    <div class="price">₺${priceFor(id)} <small>/ ${billingPeriod === 'yearly' ? 'yıl' : 'ay'}</small></div>
+    ${billingPeriod === 'yearly' && id !== 'free' ? `<div class="desc">Aylık ödemeye göre yılda 50 TL daha ucuz</div>` : `<div class="desc">${DESC[id]}</div>`}
     <ul>${FEATURES[id].map(f => f[0] === '!' ? `<li class="no">${f.slice(1)}</li>` : `<li>${f}</li>`).join('')}</ul>
     ${id === current ? '<button class="cta" disabled>Aktif Paket</button>' : id === 'free' ? '<button class="cta" data-act="close">Ücretsiz</button>' : `<button class="cta" data-buy="${id}">${p.name} Satın Al</button>`}
   </div>`).join('');
-  openModal(`<h2>Üyelik paketleri</h2><div class="plans">${cards}</div>
+  openModal(`<h2>Üyelik paketleri</h2>
+    <div class="tabs"><button class="pill ${billingPeriod === 'monthly' ? 'on' : ''}" data-billing="monthly">Aylık</button><button class="pill ${billingPeriod === 'yearly' ? 'on' : ''}" data-billing="yearly">Yıllık</button></div>
+    <div class="plans">${cards}</div>
     <div class="redeem"><input id="promo" placeholder="Promosyon kodu" autocomplete="off"><button class="cta" data-act="redeem">Kodu kullan</button></div>`, true);
 }
 
@@ -586,45 +595,66 @@ let vault = draft?.base === published.data ? draft.vault : published;
 async function redeem() {
   const code = $('#promo').value.trim().toUpperCase();
   if (!code) return;
-  const tier = vault.hashes[await sha(code)];
-  if (!tier) return toast('Kod geçersiz.');
+  const codeHash = await sha(code);
+  const tier = vault.hashes[codeHash];
+  if (!tier) return toast('Kod geçersiz veya daha önce kullanılmış.');
   const usedCodes = store.get('bindex_used_codes', []);
   if (usedCodes.includes(code)) return toast('Bu kod bu cihazda zaten kullanılmış.');
   const rank = Object.keys(PLANS);
   if (rank.indexOf(tier) < rank.indexOf(plan().plan)) return toast('Zaten daha yüksek bir paketin var.');
   const plans = store.get('bindex_plans', {});
-  const until = CONFIG.CODE_DAYS ? new Date(Date.now() + CONFIG.CODE_DAYS * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' }) : null;
-  plans[who()] = { plan: tier, until };
-  store.set('bindex_plans', plans); store.set('bindex_used_codes', [...usedCodes, code]);
-  closeModal(); renderAccount(); toast(PLANS[tier].name + ' paketi açıldı!');
+  const days = Math.max(1, Number(vault.codeDays?.[codeHash] || 30));
+  const until = new Date(Date.now() + days * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+  plans[who()] = { plan: tier, until, promoCodeHash: codeHash };
+  store.set('bindex_plans', plans);
+  store.set('bindex_used_codes', [...usedCodes, code]);
+
+  // Bu tarayıcıdaki kod havuzundan kaldırılır. Statik GitHub Pages'te bu işlem diğer ziyaretçilere yayılamaz.
+  delete vault.hashes[codeHash];
+  if (vault.codeDays) delete vault.codeDays[codeHash];
+  store.set('bindex_promo_draft', { base: published.data, vault });
+  closeModal(); renderAccount(); toast(`${PLANS[tier].name} paketi ${days} günlüğüne açıldı!`);
 }
 
 /* =================== ADMİN PANELİ =================== */
 const Admin = {
-  key: null, codes: null, tier: 'plus',
+  key: null, codes: null, tier: 'plus', durations: {}, selectedDays: 30,
   async tryOpen(text) {
     if (text.length < 8 || text.length > 40 || /\s/.test(text) || !crypto.subtle) return false;
     try {
       const base = await crypto.subtle.importKey('raw', enc.encode(text), 'PBKDF2', false, ['deriveKey']);
       const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromB64(vault.salt), iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       this.codes = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(vault.iv) }, key, fromB64(vault.data))));
+      this.durations = {};
+      for (const list of Object.values(this.codes)) for (const c of list) {
+        const h = await sha(c); this.durations[c] = Number(vault.codeDays?.[h] || 30);
+      }
       this.key = key; this.render(); return true;
     } catch { return false; }
   },
   render() {
     const tabs = Object.keys(this.codes).map(t => `<button class="pill ${t === this.tier ? 'on' : ''}" data-tier="${t}">${PLANS[t].name} (${this.codes[t].length})</button>`).join('');
-    const rows = this.codes[this.tier].map((c, i) => `<div class="r"><b>${i + 1}.</b><span>${esc(c)}</span><button class="ib" data-copy="${esc(c)}" aria-label="Kopyala">${icon('copy')}</button><button class="ib" data-del="${i}" aria-label="Sil">${icon('trash')}</button></div>`).join('');
+    const rows = this.codes[this.tier].map((c, i) => `<div class="r"><b>${i + 1}.</b><span>${esc(c)} <small>· ${this.durations[c] || 30} gün</small></span><button class="ib" data-copy="${esc(c)}" aria-label="Kopyala">${icon('copy')}</button><button class="ib" data-del="${i}" aria-label="Sil">${icon('trash')}</button></div>`).join('');
     openModal(`<h2>Admin paneli</h2><p>Değişikliklerin herkese geçmesi için yeni HTML'i indirip siteye yükle.</p>
       <div class="tabs">${tabs}</div>
       <div class="stack"><button class="cta" data-act="code-add">+ ${PLANS[this.tier].name} promosyon kodu ekle</button><button class="cta alt" data-act="code-save">Güncel HTML'i indir</button></div>
+      <label class="field" for="promoDuration">Yeni promosyon kodunun geçerlilik süresi
+        <select id="promoDuration" style="display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit">
+          <option value="30" ${this.selectedDays === 30 ? 'selected' : ''}>30 gün</option>
+          <option value="180" ${this.selectedDays === 180 ? 'selected' : ''}>180 gün (6 ay)</option>
+          <option value="365" ${this.selectedDays === 365 ? 'selected' : ''}>365 gün (1 yıl)</option>
+        </select>
+      </label>
       <div class="codes">${rows || 'Kod yok.'}</div>`);
   },
   async commit() {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(JSON.stringify(this.codes)));
-    const hashes = {};
-    for (const [t, list] of Object.entries(this.codes)) for (const c of list) hashes[await sha(c)] = t;
-    vault = { salt: vault.salt, iv: toB64(iv), data: toB64(data), hashes };
+    const hashes = {}, codeDays = {};
+    for (const [t, list] of Object.entries(this.codes)) for (const c of list) {
+      const h = await sha(c); hashes[h] = t; codeDays[h] = Number(this.durations[c] || 30);
+    }
+    vault = { salt: vault.salt, iv: toB64(iv), data: toB64(data), hashes, codeDays };
     store.set('bindex_promo_draft', { base: published.data, vault });
     this.render();
   },
@@ -632,7 +662,10 @@ const Admin = {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const part = () => [...crypto.getRandomValues(new Uint8Array(4))].map(b => abc[b % abc.length]).join('');
     const code = `BDX-${this.tier.toUpperCase()}-${part()}-${part()}`;
-    this.codes[this.tier].push(code); this.commit(); toast('Yeni kod: ' + code);
+    const days = Number(document.getElementById('promoDuration')?.value || this.selectedDays || 30);
+    if (![30, 180, 365].includes(days)) return toast('Geçerli bir süre seçmelisin.');
+    this.selectedDays = days;
+    this.codes[this.tier].push(code); this.durations[code] = days; this.commit(); toast('Yeni kod: ' + code + ' (' + days + ' gün)');
   },
   remove(i) { if (confirm('Bu kod silinsin mi?')) { this.codes[this.tier].splice(i, 1); this.commit(); } },
   async download() {
@@ -647,7 +680,7 @@ const Admin = {
 
 function openBuy(id) {
   const p = PLANS[id];
-  openModal(`<h2>Bindex ${p.name}</h2><p>${CONFIG.PRICES[id]} TL / ay. Adını kontrol et, sonra e-postayı gönder.</p>
+  openModal(`<h2>Bindex ${p.name}</h2><p>${priceFor(id)} TL / ${billingPeriod === 'yearly' ? 'yıl' : 'ay'}. Adını kontrol et, sonra e-postayı gönder.</p>
     <label class="field">Adın soyadın<input id="buyName" value="${esc(session?.user.name || '')}"></label>
     <label class="field">Mesaj<textarea id="buyText" rows="7"></textarea></label>
     <div class="stack">
@@ -655,7 +688,7 @@ function openBuy(id) {
       <a class="cta alt" id="mailApp">Mail uygulamasıyla gönder</a>
     </div>`);
   const fill = () => {
-    $('#buyText').value = `Merhaba,\n\nBen ${$('#buyName').value.trim()}. Bindex ${p.name} almak istiyorum (${CONFIG.PRICES[id]} TL / ay).${session ? '\n\nGoogle hesabım: ' + session.user.email : ''}\n\nTeşekkürler.`;
+    $('#buyText').value = `Merhaba,\n\nBen ${$('#buyName').value.trim()}. Bindex ${p.name} almak istiyorum (${priceFor(id)} TL / ${billingPeriod === 'yearly' ? 'yıl' : 'ay'}).${session ? '\n\nGoogle hesabım: ' + session.user.email : ''}\n\nTeşekkürler.`;
     link();
   };
   const link = () => {
@@ -1183,11 +1216,12 @@ const actions = {
 
 document.addEventListener('click', e => {
   if (!e.target.closest('.menu-wrap')) $('#menu').hidden = true;
-  const b = e.target.closest('[data-act],[data-model],[data-buy],[data-chat],[data-delete],[data-remove],[data-prompt],[data-tier],[data-copy],[data-del]');
+  const b = e.target.closest('[data-act],[data-model],[data-buy],[data-chat],[data-delete],[data-remove],[data-prompt],[data-tier],[data-copy],[data-del],[data-billing]');
   if (!b) return;
   const d = b.dataset;
   if (d.act) actions[d.act]?.();
   else if (d.tier) { Admin.tier = d.tier; Admin.render(); }
+  else if (d.billing) { billingPeriod = d.billing; openPlans(); }
   else if (d.copy) copy(d.copy);
   else if (d.del) Admin.remove(+d.del);
   else if (d.model) {
